@@ -98,6 +98,26 @@ python app.py
 
 The app auto-detects the key and switches from demo mode to live Meta AI calls. The same SSE pipeline streams real model responses.
 
+## API
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/upload` | POST | Multipart upload (`file`). Accepts `.jpg`, `.jpeg`, `.png`, `.webp` up to 20 MB. Returns a `file_id`. |
+| `/api/reconstruct` | POST | Form fields `file_id`, `damage_type` (`auto`, `impact`, `tipping`, `fluid`, `structural`; unknown values fall back to `auto`) and `deep_reasoning` (bool). Streams SSE `stage`, `complete` and `error` events. |
+| `/api/simulate` | POST | Standalone physics run. Form fields `damage_type` (`impact`, `tipping`, `fluid`; anything else runs the impact simulator) and `params` (JSON string). Returns `frames` and `frame_count`. |
+| `/api/health` | GET | Reports `demo_mode` and whether an API key is configured. |
+
+## Configuration
+
+Set `META_MODEL_API_KEY` in your environment or in a `.env` file (`META_API_KEY` is also read). With no key, or a value starting with `your_`, the app runs in demo mode.
+
+## Tests
+
+```bash
+pip3 install pytest
+python3 -m pytest
+```
+
 ## Tech Stack
 
 - **Backend**: Python, FastAPI, uvicorn
