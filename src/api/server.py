@@ -91,6 +91,13 @@ async def reconstruct(
 ):
     """Run the full REWIND reconstruction pipeline via SSE streaming."""
 
+    # file_id is the UUID issued by /api/upload; anything else (wildcards,
+    # path separators) must not reach the glob below.
+    try:
+        file_id = str(uuid.UUID(file_id))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Uploaded file not found")
+
     # Find the uploaded file
     matches = list(UPLOAD_DIR.glob(f"{file_id}.*"))
     if not matches:
@@ -391,6 +398,8 @@ async def simulate_physics(
     try:
         sim_params = json.loads(params)
     except json.JSONDecodeError:
+        sim_params = {}
+    if not isinstance(sim_params, dict):
         sim_params = {}
 
     simulator = get_simulator(damage_type)
