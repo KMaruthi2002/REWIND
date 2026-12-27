@@ -10,6 +10,34 @@ import random
 from dataclasses import dataclass, field
 
 
+def _number(params: dict, key: str, default: float, positive: bool = False) -> float:
+    """Read a numeric simulation parameter, falling back to ``default``.
+
+    The values come from model output, so they can be strings, null or
+    non-finite. With ``positive`` set, zero and negative values also fall back
+    (used where the value is a divisor).
+    """
+    value = params.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    if not math.isfinite(value) or (positive and value <= 0):
+        return default
+    return value
+
+
+def _point(params: dict, key: str, default: dict) -> dict:
+    """Read an ``{x, y}`` point parameter, falling back to ``default``."""
+    value = params.get(key)
+    if isinstance(value, dict):
+        x, y = value.get("x"), value.get("y")
+        if all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+            for v in (x, y)
+        ):
+            return {"x": x, "y": y}
+    return dict(default)
+
+
 @dataclass
 class Vec2:
     x: float = 0.0
@@ -63,11 +91,13 @@ class ImpactSimulator:
         frames = []
         num_frames = int(duration * fps)
 
-        angle_deg = params.get("impact_angle_deg", 45)
-        velocity = params.get("impact_velocity_mps", 15)
-        mass = params.get("impactor_mass_kg", 0.1)
-        impact_point = params.get("impact_point", {"x": 0.5, "y": 0.5})
+        angle_deg = _number(params, "impact_angle_deg", 45)
+        velocity = _number(params, "impact_velocity_mps", 15, positive=True)
+        mass = _number(params, "impactor_mass_kg", 0.1)
+        impact_point = _point(params, "impact_point", {"x": 0.5, "y": 0.5})
         surface_type = params.get("surface_type", "glass")
+        if not isinstance(surface_type, str):
+            surface_type = "glass"
 
         angle_rad = math.radians(angle_deg)
         vx = velocity * math.cos(angle_rad)
@@ -211,10 +241,10 @@ class TippingSimulator:
         frames = []
         num_frames = int(duration * fps)
 
-        height = params.get("object_height", 0.4)
-        width = params.get("object_width", 0.15)
-        com = params.get("center_of_mass", {"x": 0.5, "y": 0.5})
-        tip_dir = params.get("tipping_direction", 90)
+        height = _number(params, "object_height", 0.4)
+        width = _number(params, "object_width", 0.15)
+        com = _point(params, "center_of_mass", {"x": 0.5, "y": 0.5})
+        tip_dir = _number(params, "tipping_direction", 90)
         g = 9.81
 
         tip_rad = math.radians(tip_dir)
@@ -348,11 +378,11 @@ class FluidSimulator:
         frames = []
         num_frames = int(duration * fps)
 
-        source = params.get("source_point", {"x": 0.3, "y": 0.2})
-        flow_dir = params.get("flow_direction", 180)  # degrees, 180 = downward
-        flow_rate = params.get("flow_rate", 0.5)
-        spread = params.get("spread_factor", 0.3)
-        leak_hours = params.get("duration_hours", 24)
+        source = _point(params, "source_point", {"x": 0.3, "y": 0.2})
+        flow_dir = _number(params, "flow_direction", 180)  # degrees, 180 = downward
+        flow_rate = _number(params, "flow_rate", 0.5)
+        spread = _number(params, "spread_factor", 0.3)
+        leak_hours = _number(params, "duration_hours", 24)
 
         flow_rad = math.radians(flow_dir)
 
@@ -454,4 +484,6 @@ def get_simulator(damage_type: str):
         "tipping": TippingSimulator(),
         "fluid": FluidSimulator(),
     }
+    if not isinstance(damage_type, str):
+        damage_type = "impact"
     return simulators.get(damage_type, ImpactSimulator())

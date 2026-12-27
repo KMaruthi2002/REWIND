@@ -78,3 +78,30 @@ def test_impact_crack_count_is_surface_specific_with_default():
     sim = ImpactSimulator()
     assert sim._get_crack_count("glass") > sim._get_crack_count("wood")
     assert sim._get_crack_count("not-a-surface") == 6
+
+
+@pytest.mark.parametrize(
+    "damage_type, params",
+    [
+        ("impact", {"impact_velocity_mps": "fast"}),
+        ("impact", {"impact_velocity_mps": 0}),
+        ("impact", {"impact_velocity_mps": None, "impact_angle_deg": "45 degrees"}),
+        ("impact", {"impact_point": "center"}),
+        ("impact", {"impact_point": {"x": 0.4}}),
+        ("impact", {"surface_type": ["glass"]}),
+        ("tipping", {"object_height": "tall", "center_of_mass": [0.5, 0.5]}),
+        ("tipping", {"tipping_direction": None}),
+        ("fluid", {"flow_rate": "0.5", "duration_hours": None}),
+        ("fluid", {"source_point": {"x": "a", "y": "b"}}),
+        ("fluid", {"spread_factor": float("nan")}),
+    ],
+)
+def test_simulators_fall_back_on_unusable_param_values(damage_type, params):
+    frames = get_simulator(damage_type).simulate(params)
+    assert frames
+    assert all(FRAME_KEYS <= set(frame) for frame in frames)
+
+
+def test_get_simulator_tolerates_non_string_damage_type():
+    assert isinstance(get_simulator(["impact"]), ImpactSimulator)
+    assert isinstance(get_simulator(None), ImpactSimulator)

@@ -329,6 +329,8 @@ async def _live_event_stream(image_path: str, dtype: DamageType, deep_reasoning:
         try:
             detected_type = analysis.get("damage_type", dtype.value if dtype != DamageType.AUTO else "impact")
             sim_params = analysis.get("parameters", {}).get("estimated_values", {})
+            if not isinstance(sim_params, dict):
+                sim_params = {}
 
             simulator = get_simulator(detected_type)
             sim_frames = simulator.simulate(sim_params)
@@ -426,11 +428,15 @@ def _sse_event(event_type: str, data: dict) -> str:
 
 def _build_viz_prompt(analysis: dict, damage_type: str) -> str:
     """Build a Muse Image prompt from analysis results."""
-    desc = analysis.get("damage_description", "damage scene")[:200]
-    narrative = analysis.get("reconstruction", {}).get("narrative", "")[:200]
-    hints = analysis.get("visualization_hints", {})
-    vectors = hints.get("vectors", [])
-    trajectories = hints.get("trajectories", [])
+    desc = str(analysis.get("damage_description") or "damage scene")[:200]
+    narrative = str(analysis.get("reconstruction", {}).get("narrative") or "")[:200]
+    hints = analysis.get("visualization_hints")
+    if not isinstance(hints, dict):
+        hints = {}
+    vectors = hints.get("vectors")
+    trajectories = hints.get("trajectories")
+    vectors = vectors if isinstance(vectors, list) else []
+    trajectories = trajectories if isinstance(trajectories, list) else []
 
     parts = [
         f"Technical forensic reconstruction diagram of a {damage_type} event.",
